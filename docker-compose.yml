@@ -82,6 +82,18 @@ services:
     env_file:
       - .env
 
+    # How long a deploy waits for this container to stop before it kills it,
+    # and every second of it is a 503 on the live site, because compose stops
+    # the old container before it starts the new one. Next's SIGTERM handler
+    # calls server.close(), which waits for every open connection to finish
+    # its request. One client that sent half a request and went quiet holds
+    # that forever, so the old default of 10 s always ran out: measured on
+    # staging 2026-12-02, stop took 10.3 s and ended in SIGKILL (exit 137)
+    # with one such client, 0.3-0.6 s without. Week 44's production deploy
+    # showed exactly that, a 503 for 11 s. Every page here answers in well
+    # under a second, so 3 s cuts nothing a real person is waiting for.
+    stop_grace_period: 3s
+
     environment:
       DATABASE_URL: postgres://confession:${POSTGRES_PASSWORD}@confession-db:5432/confession
 
